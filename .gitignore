@@ -1,0 +1,11 @@
+data/raw/
+**/*.pkl
+.playwright-mcp/
+.claude/
+__pycache__/
+.DS_Store
+*.log
+CLAUDE.md
+PLAN*.md
+plan*.md
+.env*

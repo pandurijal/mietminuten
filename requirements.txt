@@ -1,0 +1,11 @@
+pandas
+numpy
+scipy
+numba
+pyproj
+pyyaml
+osmium
+statsmodels
+libpysal
+esda
+spreg

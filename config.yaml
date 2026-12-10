@@ -1,0 +1,29 @@
+# ---- Global settings (apply to every city) ----
+time_window: {start: "07:30", end: "09:00"}
+service_date: "2026-12-16"   # Wednesday, new timetable (from 13 Dec), before Christmas break; must lie inside the GTFS feed
+crs_grid: EPSG:3035
+transit_buffer_km: 40        # stops/trips kept within this radius of the first destination
+walk_speed_mps: 1.25
+max_access_walk_m: 1500
+max_transfer_walk_m: 400
+min_transfer_s: 60
+departures_every_min: 5
+scoring:                     # simple "recommended" score for the map; weights sum to 1
+  rent: 0.4                  # lower rent is better
+  travel_time: 0.4           # shorter door-to-destination time is better
+  centre_distance: 0.2       # closer to the city centre is better
+  classes: [70, 50, 30]      # score cut-offs: recommended / okay / less / not recommended
+
+# ---- Cities. Run any script for one city with CITY=<id> (default: the first). ----
+# To add a city: append an entry, check destination coordinates against OSM, make sure osm_pbf covers it
+# and the GTFS feed covers it, then run scripts 01, 10, 11, 12 (per destination), 30.
+cities:
+  - id: kaiserslautern
+    name: Kaiserslautern
+    osm_pbf: data/raw/rlp.osm.pbf           # Geofabrik Rheinland-Pfalz extract
+    study_area: {radius_km: 25}             # centred on the first destination
+    city_centre: {name: Kaiserslautern Hbf / Stiftsplatz, lat: 49.4447, lon: 7.7689}
+    destinations:                           # lat/lon = label and distance control; osm_area = campus polygon (optional).
+                                            # With a polygon, travel time is to the campus edge: arriving anywhere inside counts.
+      - {id: rptu, name: RPTU Kaiserslautern, short: RPTU, lat: 49.42461, lon: 7.75421, osm_area: W44491292}
+      - {id: hskl, name: Hochschule Kaiserslautern (Campus Kammgarn), short: HS KL, lat: 49.44702, lon: 7.75928, osm_area: W973445391}

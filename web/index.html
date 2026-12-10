@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MietMinuten – rent against transit minutes to Kaiserslautern campuses</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231f3fbf'/><path d='M5 14.5 16 5l11 9.5' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='16' cy='9.6' r='1.9' fill='%23d9461f'/><text x='16' y='27' text-anchor='middle' font-family='Georgia,serif' font-weight='700' font-size='14.5' fill='%23fff'>mm</text></svg>">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+ :root{--ink:#1c1f26;--paper:#fbfbfa;--line:#d9dbe0;--mute:#586070;--blue:#1f3fbf;--off:#d9dbe3;--pin:#d9461f}
+ *{box-sizing:border-box}
+ html,body{height:100%;margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 'Atkinson Hyperlegible Next',system-ui,sans-serif}
+ body{display:grid;grid-template-rows:auto minmax(0,1fr)}
+ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+ header{padding:12px 22px;border-bottom:1px solid var(--line)}
+ h1{font:600 24px/1.1 Literata,Georgia,serif;margin:0;letter-spacing:-.2px}
+ .panel{border-left:1px solid var(--line);padding:20px 22px;overflow:auto;display:flex;flex-direction:column;gap:20px;position:relative;z-index:1100;background:var(--paper)}
+ .field>.lab{display:block;font-size:12.5px;color:var(--mute);margin-bottom:4px}
+ .row2{display:flex;flex-direction:column;gap:14px}
+ .dd.open{z-index:30}
+ .dd>button .ic{width:16px;height:16px;flex:none;color:var(--mute)}
+ .dd>button>span{flex:1;text-align:left}
+ .dd>button>svg:last-child{flex:none}
+ .field .dd>button{width:100%;justify-content:space-between}
+ .field .dd ul{width:100%;max-width:none}
+ .dd{position:relative}
+ .dd>button{display:flex;align-items:center;gap:8px;font:600 14px/1.2 'Atkinson Hyperlegible Next',sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:5px 8px 5px 10px;cursor:pointer}
+ .dd>button:hover,.dd.open>button{border-color:var(--mute)}
+ .dd svg.chev{width:10px;height:10px;transition:transform .15s}.dd.open svg.chev{transform:rotate(180deg)}
+ .dd ul{position:absolute;left:0;top:calc(100% + 4px);min-width:100%;width:max-content;max-width:320px;margin:0;padding:4px;list-style:none;background:var(--paper);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(28,31,38,.14)}
+ .dd ul[hidden]{display:none}
+ .dd li{padding:6px 10px;border-radius:4px;cursor:pointer;font:400 14px/1.3 'Atkinson Hyperlegible Next',sans-serif}
+ .dd li[aria-selected=true]{font-weight:600}
+ .dd li[aria-selected=true]::after{content:"\2713";color:var(--pin);margin-left:10px}
+ .dd li.act{background:#eceef3}
+ .dd .sub{display:block;font-size:12px;color:var(--mute)}
+ .dd>button:focus-visible,.dd ul:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+ .sentence{margin:auto 0 0;padding-top:16px;border-top:1px solid var(--line);font:400 20px/1.35 Literata,Georgia,serif}
+ .sentence b{font-weight:600;font-variant-numeric:tabular-nums}
+ .sentence .sum{display:block;font:400 14px/1.4 'Atkinson Hyperlegible Next',sans-serif;color:var(--mute);margin-top:2px}
+ .sliders{display:grid;gap:18px}
+ .sl .lab{font-size:12.5px;color:var(--mute)}
+ .slider{position:relative;height:46px}
+ .slider.plain{height:20px}
+ .hist{position:absolute;left:0;right:0;top:0;bottom:14px;display:flex;align-items:flex-end;gap:1.5px;padding:0 6px}
+ .hist i{flex:1;background:var(--blue);min-height:2px}
+ .hist i.off{background:var(--off)}
+ input[type=range]{position:absolute;left:0;right:0;bottom:0;width:100%;height:14px;margin:0;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer}
+ input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--ink)}
+ input[type=range]::-moz-range-track{height:1px;background:var(--ink)}
+ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-6px;border-radius:50%;background:var(--ink);border:2px solid var(--paper)}
+ input[type=range]::-moz-range-thumb{width:9px;height:9px;border-radius:50%;background:var(--ink);border:2px solid var(--paper)}
+  #map{background:#eef0f1;min-height:0}
+ .leaflet-tile-pane{filter:grayscale(1) contrast(.8) brightness(1.12);opacity:.55}
+ .legend{position:absolute;z-index:500;left:14px;bottom:14px;background:var(--paper);border:1px solid var(--line);padding:9px 12px;font-size:13px;max-width:250px}
+ .legend ul{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:3px 14px}
+ .legend li{display:flex;align-items:center;gap:7px}
+ .dot{width:12px;height:12px;flex:none;border-radius:50%}
+ .legend{padding-right:40px}
+ .legend .infobtn{position:absolute;right:10px;top:9px}
+ .infobtn{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--mute);background:var(--paper);color:var(--mute);font:italic 600 13px/1 Literata,serif;cursor:pointer;padding:0}
+ .infobtn:hover,.infobtn[aria-expanded=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+ .infobtn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+ .info-pop{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:24px;background:rgba(28,31,38,.45)}
+ .info-card{position:relative;width:min(560px,100%);max-height:100%;overflow-y:auto;overscroll-behavior:contain;background:var(--paper);border-radius:8px;box-shadow:0 12px 40px rgba(28,31,38,.3);padding:22px 26px 18px;font-size:14px}
+ .info-card>h1{font:600 20px/1.2 Literata,Georgia,serif;margin:0 0 10px;padding-right:36px}
+ .info-x{position:absolute;right:14px;top:14px;width:30px;height:30px;border:0;border-radius:50%;background:#eceef3;color:var(--ink);font:400 20px/1 sans-serif;cursor:pointer}
+ .info-x:hover{background:var(--line)} .info-x:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+ .info-pop[hidden]{display:none}
+ .info-pop h2{font:600 14px/1.3 Literata,serif;margin:10px 0 2px} .info-pop h2{margin-top:16px}
+ .info-pop p{margin:0 0 6px} .info-pop a{color:var(--blue)}
+ .leaflet-tooltip.tp{background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:0;padding:7px 9px;box-shadow:none;font:13px/1.35 'Atkinson Hyperlegible Next',sans-serif}
+ .leaflet-tooltip.tp::before{display:none}
+ .leaflet-popup.pp .leaflet-popup-content-wrapper{background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:0;box-shadow:0 6px 18px rgba(28,31,38,.2);padding:0}
+ .leaflet-popup.pp .leaflet-popup-content{margin:12px 14px;font:13px/1.45 'Atkinson Hyperlegible Next',sans-serif;min-width:210px}
+ .leaflet-popup.pp .leaflet-popup-tip{background:var(--paper);border:1px solid var(--ink)}
+ .leaflet-popup.pp a.leaflet-popup-close-button{color:var(--mute)}
+ .pp h3{font:600 16px/1.2 Literata,serif;margin:0 22px 6px 0;display:flex;align-items:center;gap:7px}
+ .pp h3 .dot{width:11px;height:11px}
+ .pp dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px}
+ .pp dt{color:var(--mute)} .pp dd{margin:0;font-variant-numeric:tabular-nums}
+ .pp .m{display:block;color:var(--mute);font-size:12px;margin-top:6px}
+ .pp a{color:var(--blue);font-size:12px;display:inline-block;margin-top:6px}
+ .tp b{font:600 15px/1.2 Literata,serif} .tp .m{color:var(--mute);font-size:12px}
+ .pin{white-space:nowrap;transform:translate(10px,-50%);font:600 14px/1 Literata,serif;color:var(--ink);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+ .pin::before{content:'';position:absolute;left:-10px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--pin);border:2px solid #fff;box-sizing:content-box;transform:translate(-2px,0)}
+ .leaflet-control-attribution{font-size:10.5px}
+ @media (max-width:820px){
+  .info-pop{padding:10px} .info-card{padding:18px 18px 14px}
+  main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  .panel{border-left:0;border-top:1px solid var(--line);padding:12px 14px;gap:12px;max-height:48vh}
+  header{padding:10px 14px} h1{font-size:20px} .sentence{font-size:16px}
+  .sliders{grid-template-columns:1fr 1fr;gap:14px} .slider{height:38px}
+  .legend{left:8px;bottom:8px;padding:6px 8px;font-size:12px;max-width:230px}
+ }
+</style></head><body>
+<header><h1>MietMinuten</h1></header>
+<main>
+<div id="map" style="position:relative">
+ <div class="legend" id="legend"><ul id="key"></ul><button type="button" class="infobtn" id="infobtn" aria-label="More details" aria-expanded="false" aria-controls="info">i</button></div>
+</div>
+<aside class="panel" aria-label="Settings">
+ <div class="row2"><div class="field"><span class="lab">City</span><div class="dd" id="city"></div></div><div class="field" id="destf"><span class="lab">Campus</span><div class="dd" id="dest"></div></div></div>
+ <div class="field"><span class="lab">Display</span><div class="dd" id="view"></div></div>
+ <div class="field"><span class="lab"><span id="oplab">Opacity 90%</span></span><div class="slider plain"><input id="op" type="range" min="15" max="100" step="5" value="90" aria-label="Opacity of the map shapes in percent"></div></div>
+ <div class="sliders">
+  <div class="sl"><span class="lab">Rent limit (contracts from May 2022)</span><div class="slider"><div class="hist" id="h-rent" aria-hidden="true"></div><input id="rent" type="range" step="0.25" aria-label="Maximum net cold rent in euros per square metre"></div></div>
+  <div class="sl"><span class="lab" id="labt">Travel time limit</span><div class="slider"><div class="hist" id="h-tt" aria-hidden="true"></div><input id="tt" type="range" min="5" step="5" aria-label="Maximum travel time in minutes"></div></div>
+ </div>
+ <p class="sentence" id="sentence" aria-live="polite"></p>
+</aside>
+</main>
+<div class="info-pop" id="info" hidden role="dialog" aria-modal="true" aria-label="Details">
+ <div class="info-card"><button type="button" class="info-x" id="infox" aria-label="Close">×</button><h1>About this map</h1>
+  <h2>Reading the map</h2><p>Each circle or square is one 100 m cell with a published rent. Hexagons always group the cells under them and show the median. Dots are small marks at the cell centres. Soft blobs are large see-through circles that blend where they overlap: they look like a heat map, but the colour is still one value per cell, not an estimate between cells. When zoomed out, shapes group nearby cells, and circles get smaller if the group is sparse. No shape means no published rent. The dashed outline is the campus: travel time is to its edge.</p>
+  <h2>About travel time</h2><p>Door-to-campus time counts walking, public transport and walking again, and ends when you reach the campus area. Reaching a particular building inside takes extra minutes.</p>
+  <h2>About the rents</h2><p>Rents are existing rental contracts as of May 2022 (Zensus 2022), not current listings or asking rents. Nothing is filled in where no rent was published.</p>
+  <h2>How the colours are decided</h2><p id="how"></p>
+  <p>Every factor is ranked against all cells in the study area, so 50 is an average cell. Colours are a rule of thumb for a first look, not a prediction.</p>
+  <h2>What the data says</h2>
+  <p>Between towns, 10 more minutes to campus goes with about 0.10 €/m² lower rent. Inside one town the difference is small and close to zero, so a better connection does not by itself mean a higher rent. This is a correlation, not a cause.</p>
+  <h2>Sources</h2><p id="meta"></p>
+ </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CLS=[{n:'Not recommended',c:'#a9afbb',t:'#5d6472'},{n:'Less recommended',c:'#cbd2f2',t:'#5b6fc9'},{n:'Okay',c:'#8394e3',t:'#3d55c9'},{n:'Recommended',c:'#1f3fbf',t:'#1f3fbf'}];
+const $=id=>document.getElementById(id);
+const med=a=>{a=a.slice().sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
+const map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([49.44,7.76],11);
+L.control.zoom({position:'topright'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+$('key').innerHTML=[3,2,1,0].map(i=>'<li><span class="dot" style="background:'+CLS[i].c+'"></span>'+CLS[i].n+'</li>').join('');
+let update=()=>{}; map.on('zoomend',()=>update());
+const info=$('info'),ib=$('infobtn');
+const closeInfo=()=>{info.hidden=true;ib.setAttribute('aria-expanded',false);ib.focus()};
+ib.onclick=()=>{info.hidden=false;ib.setAttribute('aria-expanded',true);$('infox').focus()};
+$('infox').onclick=closeInfo;info.onmousedown=e=>{if(e.target===info)closeInfo()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!info.hidden)closeInfo()});
+const tt=$('tt'),rent=$('rent'),cityDD=dd($('city'),'City','<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l6-3v15"/><path d="M9 21V4l8 3v14"/><path d="M17 21V11l4 1.5V21"/><path d="M2 21h20"/><path d="M12 10h2M12 14h2"/></svg>'),destDD=dd($('dest'),'Destination','<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.5"/><path d="M22 9v6"/></svg>'),viewDD=dd($('view'),'Display','<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="3.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><path d="M7 13.5 10.5 19.5h-7z"/><path d="m17 13 3.5 2v4L17 21l-3.5-2v-4z"/></svg>');
+let mode='circle';
+viewDD.set([{value:'circle',label:'Circles'},{value:'dot',label:'Dots'},{value:'square',label:'Squares'},{value:'round',label:'Rounded squares'},{value:'diamond',label:'Diamonds'},{value:'hex',label:'Hexagons (grouped)'},{value:'blob',label:'Soft blobs'}],0,v=>{mode=v;update()});
+function hist(el,vals,lo,step,n){const c=new Array(n).fill(0);vals.forEach(v=>c[Math.min(n-1,Math.max(0,Math.floor((v-lo)/step)))]++);const mx=Math.max(...c);
+ el.innerHTML=c.map(q=>'<i style="height:'+Math.max(3,Math.sqrt(q/mx)*100+0)+'%"></i>').join('');return {bars:el.children,lo,step}}
+const shade=(H,lim)=>{for(let i=0;i<H.bars.length;i++)H.bars[i].classList.toggle('off',H.lo+i*H.step>=lim)};
+
+function dd(root,label,icon){
+ root.innerHTML='<button type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="'+label+'">'+(icon||'')+'<span></span><svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 3.5 5 7l3.5-3.5"/></svg></button><ul role="listbox" tabindex="-1" aria-label="'+label+'" hidden></ul>';
+ const b=root.firstChild,ul=root.lastChild;let items=[],sel=0,act=0,cb=()=>{};
+ const paint=()=>{b.querySelector('span').textContent=items[sel]?items[sel].short||items[sel].label:'';
+  ul.innerHTML=items.map((it,i)=>'<li role="option" id="'+label.replace(/\W/g,'')+i+'" data-i="'+i+'" aria-selected="'+(i===sel)+'"'+(i===act?' class="act"':'')+'>'+it.label+'</li>').join('');
+  ul.setAttribute('aria-activedescendant',label.replace(/\W/g,'')+act)};
+ const open=o=>{ul.hidden=!o;root.classList.toggle('open',o);b.setAttribute('aria-expanded',o);if(o){act=sel;paint();ul.focus()}};
+ const pick=i=>{open(false);b.focus();if(i!==sel){sel=i;paint();cb(items[i].value,i)}};
+ b.onclick=()=>open(ul.hidden);
+ b.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();open(true)}};
+ ul.onkeydown=e=>{const k=e.key;
+  if(k==='ArrowDown')act=Math.min(act+1,items.length-1);else if(k==='ArrowUp')act=Math.max(act-1,0);else if(k==='Home')act=0;else if(k==='End')act=items.length-1;
+  else if(k==='Enter'||k===' '){pick(act)}else if(k==='Escape'){open(false);b.focus()}else if(k==='Tab'){open(false);return}else return;
+  e.preventDefault();if(!ul.hidden)paint()};
+ ul.onclick=e=>{const li=e.target.closest('li');if(li)pick(+li.dataset.i)};
+ ul.onmousemove=e=>{const li=e.target.closest('li');if(li&&+li.dataset.i!==act){act=+li.dataset.i;ul.querySelectorAll('li').forEach((x,i)=>x.classList.toggle('act',i===act))}};
+ document.addEventListener('mousedown',e=>{if(!root.contains(e.target))open(false)});
+ return{set(list,i,fn){items=list;sel=i||0;act=sel;cb=fn;paint()},select(i){sel=i;paint()}}}
+function init({meta,cells}){
+ const cut=[...meta.scoring.classes].sort((a,b)=>a-b),cls=s=>cut.filter(x=>s>=x).length,D=meta.destinations;
+ let k=0;const TT=()=>5+2*k,SC=()=>6+2*k;
+ document.title='MietMinuten – '+meta.city.name;
+ const w=meta.scoring,pc=x=>Math.round(x*100)+'%';
+ $('how').textContent='Score = '+pc(w.rent)+' low rent, '+pc(w.travel_time)+' short door-to-destination time and '+pc(w.centre_distance)+' closeness to the city centre ('+meta.centre_name+').';
+ $('meta').innerHTML='Travel time is the median over departures '+meta.window.start+' to '+meta.window.end+' on '+meta.service_date+', walking plus public transport. <span id="noroute"></span> Rents: Statistische Ämter des Bundes und der Länder, Zensus 2022 (dl-de/by-2-0). Timetable: gtfs.de with DELFI e.V. Map data: OpenStreetMap contributors. <a href="../WRITEUP.md">Read the write-up</a> (the analysis is for RPTU Kaiserslautern).';
+ rent.min=Math.floor(meta.rent_min);rent.max=Math.ceil(meta.rent_max);rent.value=rent.max;
+ const H2=hist($('h-rent'),cells.map(c=>c[2]),+rent.min,0.5,Math.ceil((rent.max-rent.min)/0.5));let H1;
+ const lat0=D[0].lat,lon0=D[0].lon,KX=111320*Math.cos(lat0*Math.PI/180),KY=110574;
+ const P=cells.map(c=>[(c[1]-lon0)*KX,(c[0]-lat0)*KY]);
+ const binSize=z=>z>=15?100:z>=14?200:z>=13?300:z>=12?500:z>=11?800:1200;
+ const share=(arr,v,better)=>Math.round(100*arr.filter(x=>better(x,v)).length/arr.length);
+ const pop=(c0,sc,rt,tm,n,d,u,lat,lon)=>{const T=TT(),rents=cells.map(c=>c[2]),times=cells.filter(c=>c[T]!=null).map(c=>c[T]),cent=cells.map(c=>c[4]);
+  return '<div class="pp"><h3><span class="dot" style="background:'+c0.c+'"></span>'+c0.n+'</h3><dl>'
+  +'<dt>Score</dt><dd>'+sc+' / 100</dd>'
+  +'<dt>Rent</dt><dd>'+rt.toFixed(2)+' €/m² <span class="m" style="display:inline">· cheaper than '+share(rents,rt,(x,v)=>x>v)+'% of cells</span></dd>'
+  +'<dt>To '+D[k].short+'</dt><dd>'+Math.round(tm)+' min <span class="m" style="display:inline">· faster than '+share(times,tm,(x,v)=>x>v)+'%</span></dd>'
+  +'<dt>Centre</dt><dd>'+d.toFixed(1)+' km <span class="m" style="display:inline">· closer than '+share(cent,d,(x,v)=>x>v)+'%</span></dd></dl>'
+  +'<span class="m">'+(n>1?'Median of '+n+' cells.':'One 100 m cell.')+(u?' Rent value statistically uncertain.':'')+'</span>'
+  +'<a href="https://www.openstreetmap.org/?mlat='+lat.toFixed(5)+'&mlon='+lon.toFixed(5)+'#map=17/'+lat.toFixed(5)+'/'+lon.toFixed(5)+'" target="_blank" rel="noopener">Open this spot in OpenStreetMap ↗</a></div>'};
+ const tip=(c,sc,rt,t,n,d,u)=>'<b style="color:'+c.t+'">'+c.n+'</b> <span class="m">score '+sc+'</span><br>'+rt.toFixed(2)+' €/m², '+Math.round(t)+' min to '+D[k].short+'<br><span class="m">'+d.toFixed(1)+' km from centre. '+(n>1?'Median of '+n+' cells.':'One cell.')+(u?' Rent value statistically uncertain.':'')+'</span>';
+ function setDest(i){k=i;
+  destDD.select(i);
+  $('labt').textContent='Travel time limit to '+D[i].short;
+  tt.setAttribute('aria-label','Maximum travel time to '+D[i].short+' in minutes');
+  tt.max=Math.ceil(D[i].tt_max/5)*5;tt.value=tt.max;
+  H1=hist($('h-tt'),cells.filter(c=>c[TT()]!=null).map(c=>c[TT()]),0,10,Math.ceil(tt.max/10));
+  $('noroute').textContent=D[i].n_no_route+' of '+meta.n_area+' cells with a rent had no route to '+D[i].short+' and are left out.';
+  update()}
+ destDD.set(D.map((d,i)=>({value:i,short:d.short,label:d.name})),0,i=>setDest(i));
+ $('destf').style.display=D.length>1?'block':'none';
+ update=function(){const T=+tt.value,R=+rent.value,S=binSize(map.getZoom()),bins=new Map(),hit=[],t=TT(),s=SC(),OP=+$('op').value/100;layer.clearLayers();$('oplab').textContent='Opacity '+$('op').value+'%';
+  const HR=S*0.62,K3=Math.sqrt(3),hexKey=(x,y)=>{let q=(K3/3*x-y/3)/HR,r=2/3*y/HR,z=-q-r,rq=Math.round(q),rr=Math.round(r),rz=Math.round(z);
+   const dq=Math.abs(rq-q),dr=Math.abs(rr-r),dz=Math.abs(rz-z);if(dq>dr&&dq>dz)rq=-rr-rz;else if(dr>dz)rr=-rq-rz;return[rq,rr]};
+  cells.forEach((c,i)=>{if(c[t]!=null&&c[t]<=T&&c[2]<=R){hit.push(c);let x,y;
+   if(mode==='hex'){[x,y]=hexKey(P[i][0],P[i][1])}else{x=Math.floor(P[i][0]/S);y=Math.floor(P[i][1]/S)}
+   const key=x+','+y;let b=bins.get(key);if(!b){b={x,y,i:[]};bins.set(key,b)}b.i.push(i)}});
+  const g=S*0.04,ll=(x,y)=>[lat0+y/KY,lon0+x/KX];
+  bins.forEach(b=>{const cs=b.i.map(i=>cells[i]),sc=Math.round(med(cs.map(c=>c[s]))),c0=CLS[cls(sc)];
+   const st={stroke:false,fillColor:c0.c,fillOpacity:OP};let p;const mlat=cs.reduce((a,c)=>a+c[0],0)/cs.length,mlon=cs.reduce((a,c)=>a+c[1],0)/cs.length;
+   if(mode==='circle'){const mx=b.i.reduce((a,i)=>a+P[i][0],0)/b.i.length,my=b.i.reduce((a,i)=>a+P[i][1],0)/b.i.length,maxN=(S/100)*(S/100),
+    r=S/2*(1-g/S*2)*(0.55+0.45*Math.sqrt(Math.min(1,b.i.length/maxN)));p=L.circle(ll(mx,my),{...st,radius:r})}
+   else if(mode==='hex'){const cx=HR*K3*(b.x+b.y/2),cy=HR*1.5*b.y,rr=HR*0.96;
+    p=L.polygon([0,1,2,3,4,5].map(k=>{const a=Math.PI/180*(60*k-30);return ll(cx+rr*Math.cos(a),cy+rr*Math.sin(a))}),st)}
+   else if(mode==='round'){const x0=b.x*S+g,y0=b.y*S+g,w=S-2*g,cr=w*0.3,pts=[];
+    [[x0+w-cr,y0+cr,-90],[x0+w-cr,y0+w-cr,0],[x0+cr,y0+w-cr,90],[x0+cr,y0+cr,180]].forEach(([cx,cy,a0])=>{for(let k=0;k<=6;k++){const a=Math.PI/180*(a0+15*k);pts.push(ll(cx+cr*Math.cos(a),cy+cr*Math.sin(a)))}});
+    p=L.polygon(pts,st)}
+   else if(mode==='diamond'){const cx=(b.x+.5)*S,cy=(b.y+.5)*S,h=S*0.62;p=L.polygon([ll(cx,cy-h),ll(cx+h,cy),ll(cx,cy+h),ll(cx-h,cy)],st)}
+   else if(mode==='dot'||mode==='blob'){const mx=b.i.reduce((a,i)=>a+P[i][0],0)/b.i.length,my=b.i.reduce((a,i)=>a+P[i][1],0)/b.i.length;
+    p=L.circle(ll(mx,my),mode==='dot'?{...st,radius:S*0.2}:{...st,fillOpacity:OP*0.36,radius:S*1.3})}
+   else{p=L.rectangle([ll(b.x*S+g,b.y*S+g),ll((b.x+1)*S-g,(b.y+1)*S-g)],st)}
+   p.bindTooltip(tip(c0,sc,med(cs.map(c=>c[2])),med(cs.map(c=>c[t])),cs.length,med(cs.map(c=>c[4])),cs.length==1&&cs[0][3]),{sticky:true,className:'tp',direction:'top',offset:[0,-6]}).addTo(layer);
+   p.bindPopup(pop(c0,sc,med(cs.map(c=>c[2])),med(cs.map(c=>c[t])),cs.length,med(cs.map(c=>c[4])),cs.length==1&&cs[0][3],mlat,mlon),{className:'pp',closeButton:true,autoPanPadding:[30,30]});
+   p.on('popupopen',()=>p.closeTooltip());
+   p.on('mouseover',()=>p.setStyle({stroke:true,color:'#1c1f26',weight:1.6,opacity:1})).on('mouseout',()=>p.setStyle({stroke:false}))});
+  (D[k].area||[]).forEach(r=>L.polygon(r,{color:'#d9461f',weight:1.6,dashArray:'5 4',fillColor:'#d9461f',fillOpacity:.1,interactive:false}).addTo(layer));
+  L.marker([D[k].lat,D[k].lon],{icon:L.divIcon({className:'',html:'<span class="pin">'+D[k].short+'</span>',iconSize:[0,0]}),interactive:false,keyboard:false,zIndexOffset:1000}).addTo(layer);
+  shade(H1,T+0.001);shade(H2,R+0.0001);
+  $('sentence').innerHTML='Rents up to <b>'+R.toFixed(2)+' €/m²</b>, within <b>'+T+' minutes</b> of '+D[k].name.replace(/ \(.*\)/,'')+'.'+(hit.length?'<span class="sum">'+hit.length.toLocaleString()+' cells match. Median rent '+med(hit.map(c=>c[2])).toFixed(2)+' €/m², median time '+Math.round(med(hit.map(c=>c[t])))+' min.</span>':'<span class="sum">No cells match. Raise the time or rent limit.</span>')};
+ tt.oninput=rent.oninput=$('op').oninput=()=>update();
+ map.setView([D[0].lat,D[0].lon],11);
+ setDest(0);
+}
+fetch('cities.json',{cache:'no-cache'}).then(r=>r.json()).then(cities=>{
+ const load=f=>fetch(f,{cache:'no-cache'}).then(r=>r.json()).then(init);
+ cityDD.set(cities.map(c=>({value:c.file,label:c.name})),0,load);load(cities[0].file);
+});
+</script></body></html>
